@@ -32,25 +32,24 @@ const PUBLISHERS = ['人教版', '北师大版', '苏教版', '外研版', '译�
 
 // 来源约定（对应 question_bank.source 实际取值）：
 // taxonomy=原始题库；zhengti=真题（注意 source='zhengti' 而 origin='zhenti'）；
-// qumoni=北京区模拟；xuexiao=重点高中题；shimoni=市模拟（当前无数据）；ai=AI 生成积累。
+// qumoni=北京区模拟；xuexiao=重点高中题（月考/期中/期末）；ai=AI 生成积累。
+// 注：北京高考试卷由各区自行命题，无「市级模拟」数据，故不注册 shimoni。
 const SOURCES = [
     { key: 'taxonomy', name: '原始题库', desc: 'cn-math-taxonomy 各学科题库', origin: 'taxonomy' },
     { key: 'zhengti', name: '真题', desc: '北京高考/中考真题', origin: 'zhenti' },
     { key: 'qumoni', name: '北京区模拟', desc: '海淀/西城/东城等区模拟题', origin: 'qumoni' },
     { key: 'xuexiao', name: '重点高中题', desc: '重点中学月考/期中期末', origin: 'xuexiao' },
-    { key: 'shimoni', name: '市模拟', desc: '北京市级模拟题（暂无数据）', origin: 'shimoni' },
     { key: 'ai', name: 'AI 生成', desc: '出题时 AI 生成并自动积累', origin: 'ai' },
 ];
 
-// 扫描试卷来源（非 taxonomy/ai），用于试卷列表查询与「按试卷出题」。
-const EXAM_SOURCES = ['zhengti', 'qumoni', 'xuexiao', 'shimoni'];
+// 扫描试卷来源（非 taxonomy/ai），用于试卷列表查询与「按试卷出题」。北京无市模拟。
+const EXAM_SOURCES = ['zhengti', 'qumoni', 'xuexiao'];
 
-// origin 维度（语义统一，真题为 'zhenti'），供来源条件筛选使用。
+// origin 维度（语义统一，真题为 'zhenti'），供来源条件筛选与试卷类别定位使用。
 const ORIGINS = [
     { key: 'zhenti', name: '真题', source: 'zhengti' },
-    { key: 'qumoni', name: '北京区模拟', source: 'qumoni' },
-    { key: 'xuexiao', name: '重点高中题', source: 'xuexiao' },
-    { key: 'shimoni', name: '市模拟', source: 'shimoni' },
+    { key: 'qumoni', name: '区模拟', source: 'qumoni' },
+    { key: 'xuexiao', name: '校模拟·期中期末', source: 'xuexiao' },
 ];
 
 // 地区（来自 question_bank 真实数据统计）。

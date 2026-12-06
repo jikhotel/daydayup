@@ -1,7 +1,7 @@
 {
   "name": "daydayup",
-  "version": "0.2.9",
-  "description": "DayDayUp 做题小程序（cn-math-taxonomy 题库 + 北京中高考扫描试卷题，支持按试卷/来源组卷）",
+  "version": "0.2.10",
+  "description": "DayDayUp 做题小程序（cn-math-taxonomy 题库 + 北京中高考扫描试卷题，按类别/年份快速定位真题·区模拟·校模拟整卷出题）",
   "dependencies": {
     "@tencent-ai/workbuddy-cloud-sdk": "^0.1.4-dev.71e5d1e.202611161655"
   }

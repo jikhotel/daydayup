@@ -11,12 +11,12 @@ const TYPE_OPTIONS = [
 ];
 
 // 来源 chips：与 question_bank.source 实际取值对应（真题 source='zhengti'，origin='zhenti'）。
+// 北京无市级模拟题，故不注册 shimoni。
 const SOURCE_OPTIONS = [
     { key: 'taxonomy', name: '原始题库', checked: true },
     { key: 'zhengti', name: '真题', checked: false },
     { key: 'qumoni', name: '北京区模拟', checked: false },
     { key: 'xuexiao', name: '重点高中题', checked: false },
-    { key: 'shimoni', name: '市模拟', checked: false },
     { key: 'ai', name: 'AI 生成', checked: false },
 ];
 
@@ -24,6 +24,9 @@ const PAPER_MODES = [
     { key: 'source', name: '按来源条件' },
     { key: 'paper', name: '按整套试卷' },
 ];
+
+// 试卷类别（对应 origin）：快速定位真题 / 区模拟 / 校模拟·期中期末。北京无市模拟。
+const PAPER_CATEGORIES = bank.ORIGINS.map((o) => ({ key: o.key, name: o.name }));
 
 Page({
     data: {
@@ -41,9 +44,13 @@ Page({
         sourceOptions: SOURCE_OPTIONS,
         paperModes: PAPER_MODES,
         paperMode: 'source',                 // 'source'=按来源条件 / 'paper'=按整套试卷
-        papers: [],                          // 试卷列表（第 0 项为「全部试卷」占位）
+        paperCategories: PAPER_CATEGORIES,
+        paperCategoryIndex: 1,               // 默认「区模拟」
+        papers: [],                          // 当前类别+年份过滤后的试卷（第 0 项为「全部试卷」占位）
         paperLabels: [],                     // picker 显示文本
         paperIndex: 0,
+        paperYearOptions: ['全部年份'],
+        paperYearIndex: 0,
         regionOptions: ['全部地区'].concat(bank.REGIONS),
         regionIndex: 0,
         yearOptions: ['全部年份'],
@@ -81,17 +88,29 @@ Page({
         this.setData({ topics });
     },
 
-    // 扫描试卷列表（真题/区模拟/重点高中题等），按学科加载并按 topic_id 去重。
+    // 扫描试卷列表（真题/区模拟/重点高中题等），按学科加载并存全量，供类别+年份过滤。
     async loadPapers() {
         const res = await bank.listPapers({ subject: this.data.subject });
-        const papers = res.error ? [] : (res.data || []);
+        this._allPapers = res.error ? [] : (res.data || []);
+        this.applyPaperFilter();
+    },
+
+    // 按当前类别 + 年份过滤试卷，生成 picker 数据。
+    applyPaperFilter() {
+        const cat = this.data.paperCategories[this.data.paperCategoryIndex];
+        const yearSel = this.data.paperYearOptions[this.data.paperYearIndex];
+        let pool = (this._allPapers || []).filter((p) => p.origin === cat.key);
+        const yearValues = Array.from(new Set(pool.map((p) => p.year).filter(Boolean))).sort((a, b) => b - a);
+        const paperYearOptions = ['全部年份'].concat(yearValues.map(String));
+        if (yearSel && yearSel !== '全部年份') {
+            pool = pool.filter((p) => String(p.year) === yearSel);
+        }
         const placeholder = { topicId: '', topicName: '全部试卷', origin: '', region: '', semester: '', year: null, count: 0 };
-        const paperLabels = [placeholder.topicName].concat(papers.map((p) => p.topicName + '（' + p.count + '题）'));
-        const yearValues = Array.from(new Set(papers.map((p) => p.year).filter(Boolean))).sort((a, b) => b - a);
         this.setData({
-            papers: [placeholder].concat(papers),
-            paperLabels,
-            yearOptions: ['全部年份'].concat(yearValues.map(String)),
+            papers: [placeholder].concat(pool),
+            paperLabels: [placeholder.topicName].concat(pool.map((p) => p.topicName + '（' + p.count + '题）')),
+            paperYearOptions,
+            paperIndex: 0,
         });
     },
 
@@ -103,6 +122,13 @@ Page({
     onRegionChange(e) { this.setData({ regionIndex: Number(e.detail.value) }); },
     onYearChange(e) { this.setData({ yearIndex: Number(e.detail.value) }); },
     onPaperModeChange(e) { this.setData({ paperMode: e.currentTarget.dataset.mode }); },
+    onPaperCategoryChange(e) {
+        this.setData({ paperCategoryIndex: Number(e.currentTarget.dataset.index), paperYearIndex: 0, paperIndex: 0 },
+            () => this.applyPaperFilter());
+    },
+    onPaperYearChange(e) {
+        this.setData({ paperYearIndex: Number(e.detail.value), paperIndex: 0 }, () => this.applyPaperFilter());
+    },
 
     countMinus() { this.setData({ questionCount: Math.max(5, this.data.questionCount - 5) }); },
     countPlus() { this.setData({ questionCount: Math.min(40, this.data.questionCount + 5) }); },
@@ -134,53 +160,65 @@ Page({
     // 组卷：题库优先，AI 补足。支持「按来源条件」与「按整套试卷」两种模式。
     async buildPaper() {
         const subjectName = this.data.subjectName;
+        const byPaper = this.data.paperMode === 'paper';
         const types = this.data.typeOptions.filter((o) => o.checked).map((o) => o.key);
-        if (types.length === 0) throw new Error('请至少选择一种题型');
         const sources = this.data.sourceOptions.filter((o) => o.checked).map((o) => o.key);
-        if (sources.length === 0) throw new Error('请至少选择一个题目来源');
-        const useAI = sources.indexOf('ai') >= 0;
+        // 整套试卷是原题整卷，不做 AI 补足；AI 只在「按来源条件」模式生效。
+        const useAI = !byPaper && sources.indexOf('ai') >= 0;
+        if (!byPaper && types.length === 0) throw new Error('请至少选择一种题型');
+        if (!byPaper && sources.length === 0) throw new Error('请至少选择一个题目来源');
         if (useAI && !this.data.prompt.trim()) throw new Error('勾选了 AI 生成，请写一句话描述出题要求');
 
         const count = this.data.questionCount;
         const grade = bank.GRADES[this.data.gradeIndex];
         const publisher = bank.PUBLISHERS[this.data.publisherIndex];
         const topic = this.data.topics[this.data.topicIndex];
-        const byPaper = this.data.paperMode === 'paper';
 
         let paperName = '';
+        let selectedPaper = null;
         if (byPaper) {
-            const sel = this.data.papers[this.data.paperIndex];
-            if (!sel || !sel.topicId) throw new Error('请选择一套试卷');
-            paperName = sel.topicName;
+            selectedPaper = this.data.papers[this.data.paperIndex];
+            if (!selectedPaper || !selectedPaper.topicId) throw new Error('请选择一个具体试卷（不要选「全部试卷」）');
+            paperName = selectedPaper.topicName;
         }
         const textbook = byPaper
             ? paperName
             : (publisher === '自定义' ? '自定义教材' : publisher) + '·' + subjectName + '·' + grade.name;
 
         let bankQuestions = [];
-        const bankSources = sources.filter((s) => s !== 'ai');
-        // 只勾 AI 时不再抽题库；按试卷模式即使来源 chips 未勾扫描题，也强制从该卷抽题。
-        if (byPaper || bankSources.length > 0) {
-            const drawCfg = {
+        if (byPaper) {
+            // 整套试卷：出该卷全部原题，不选题型/题量/年级/来源，按 topicId 精确抽。
+            const drawRes = await bank.drawQuestions({
                 subject: this.data.subject,
-                // 按试卷模式忽略年级/知识点过滤：试卷本身已限定范围（grade=9/12）。
-                grade: byPaper ? 'all' : grade.key,
-                topics: byPaper ? [] : (topic && topic !== '全部知识点' ? [topic] : []),
-                types,
-                sources: byPaper ? bank.EXAM_SOURCES : bankSources,
-                count,
-            };
-            if (byPaper) {
-                drawCfg.topicIds = [this.data.papers[this.data.paperIndex].topicId];
-            } else {
+                grade: 'all',                       // 试卷自带 grade（9/12），忽略年级筛选
+                topics: [],
+                types: [],                          // 空 → 不过滤题型（choice/numeric/short 全出）
+                sources: bank.EXAM_SOURCES,         // 强制扫描试卷来源
+                topicIds: [selectedPaper.topicId],
+                count: Math.max(1, selectedPaper.count || 40),
+            });
+            if (drawRes.error) throw new Error(drawRes.error.message || '整卷抽题失败');
+            bankQuestions = drawRes.data || [];
+        } else {
+            const bankSources = sources.filter((s) => s !== 'ai');
+            // 只勾 AI 时不再抽题库（空 sources 会回退抽全部来源的题库题）
+            if (bankSources.length > 0) {
+                const drawCfg = {
+                    subject: this.data.subject,
+                    grade: grade.key,
+                    topics: topic && topic !== '全部知识点' ? [topic] : [],
+                    types,
+                    sources: bankSources,
+                    count,
+                };
                 const region = this.data.regionOptions[this.data.regionIndex];
                 const year = this.data.yearOptions[this.data.yearIndex];
                 if (region && region !== '全部地区') drawCfg.regions = [region];
                 if (year && year !== '全部年份') drawCfg.years = [year];
+                const drawRes = await bank.drawQuestions(drawCfg);
+                if (drawRes.error) throw new Error(drawRes.error.message || '题库抽题失败');
+                bankQuestions = drawRes.data || [];
             }
-            const drawRes = await bank.drawQuestions(drawCfg);
-            if (drawRes.error) throw new Error(drawRes.error.message || '题库抽题失败');
-            bankQuestions = drawRes.data || [];
         }
 
         let aiQuestions = [];
@@ -200,7 +238,7 @@ Page({
         const questions = bankQuestions.concat(aiQuestions);
         if (questions.length === 0) {
             throw new Error(byPaper
-                ? '该试卷暂无可用题目：可换一套试卷，或勾选「AI 生成」补足'
+                ? '该试卷暂无可用题目：请换一套试卷'
                 : '该条件下没有可用题目：换宽范围/换题型，或勾选「AI 生成」');
         }
         const sourceLabel = byPaper ? ('试卷《' + paperName + '》') : '';

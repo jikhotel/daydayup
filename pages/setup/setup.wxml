@@ -17,17 +17,33 @@
                   data-mode="{{item.key}}" bindtap="onPaperModeChange">{{item.name}}</view>
         </view>
 
-        <!-- 按整套试卷 -->
+        <!-- 按整套试卷：类别 + 年份快速定位，整卷出题（无题量/题型选项） -->
         <block wx:if="{{paperMode === 'paper'}}">
             <view class="card">
-                <view class="card-label">选择试卷</view>
+                <view class="card-label">第 1 步 · 试卷类别</view>
+                <view class="chip-grid">
+                    <view class="chip {{paperCategoryIndex === index ? 'active' : ''}}"
+                          wx:for="{{paperCategories}}" wx:key="key"
+                          data-index="{{index}}" bindtap="onPaperCategoryChange">{{item.name}}</view>
+                </view>
+                <text class="field-hint">北京高考由各区自行命题，没有市级模拟题，故只分真题 / 区模拟 / 校模拟·期中期末</text>
+            </view>
+
+            <view class="card">
+                <view class="card-label">第 2 步 · 年份与试卷</view>
+                <view class="field-row">
+                    <text class="field-name">年份</text>
+                    <picker mode="selector" range="{{paperYearOptions}}" value="{{paperYearIndex}}" bindchange="onPaperYearChange">
+                        <view class="field-value">{{paperYearOptions[paperYearIndex] || '全部年份'}} ‹</view>
+                    </picker>
+                </view>
                 <view class="field-row">
                     <text class="field-name">试卷</text>
                     <picker mode="selector" range="{{paperLabels}}" value="{{paperIndex}}" bindchange="onPaperChange">
                         <view class="field-value paper-value">{{paperLabels[paperIndex] || '加载中…'}} ‹</view>
                     </picker>
                 </view>
-                <text class="field-hint">题目来自所选试卷的原题；试卷自带题量可能少于设定值，可勾选 AI 补足。选卷后忽略年级/知识点筛选。</text>
+                <text class="field-hint">按所选试卷原题整卷出题，包含该卷全部题目与题型，无需再设题量/题型。</text>
             </view>
         </block>
 
@@ -91,35 +107,14 @@
             </view>
         </block>
 
-        <!-- 题量在按试卷模式下也需要 -->
-        <view class="card" wx:if="{{paperMode === 'paper'}}">
-            <view class="field-row">
-                <text class="field-name">题量</text>
-                <view class="stepper">
-                    <view class="step-btn" bindtap="countMinus">−</view>
-                    <text class="step-value">{{questionCount}} 题</text>
-                    <view class="step-btn" bindtap="countPlus">＋</view>
-                </view>
-            </view>
-            <view class="field-row column">
-                <text class="field-name">题型（可多选）</text>
-                <view class="chip-grid">
-                    <view class="chip {{item.checked ? 'active' : ''}}"
-                          wx:for="{{typeOptions}}" wx:key="key"
-                          data-key="{{item.key}}" bindtap="toggleType">{{item.name}}</view>
-                </view>
-            </view>
-        </view>
-
-        <view class="card">
+        <view class="card" wx:if="{{paperMode === 'source'}}">
             <view class="card-label">题目来源</view>
             <view class="chip-grid">
                 <view class="chip {{item.checked ? 'active' : ''}}"
                       wx:for="{{sourceOptions}}" wx:key="key"
                       data-key="{{item.key}}" bindtap="toggleSource">{{item.name}}</view>
             </view>
-            <text class="field-hint" wx:if="{{paperMode === 'source'}}">可多选；题库优先、AI 补足；AI 出的题会自动积累进题库</text>
-            <text class="field-hint" wx:else>按试卷出题时题目固定来自所选试卷，此处来源仅在勾选 AI 补足时生效</text>
+            <text class="field-hint">可多选；题库优先、AI 补足；AI 出的题会自动积累进题库</text>
 
             <block wx:if="{{aiChecked}}">
                 <text class="field-name" style="display:block;margin:24rpx 0 14rpx;">AI 出题要求（一句话描述）</text>
