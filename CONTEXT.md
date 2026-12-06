@@ -4,14 +4,15 @@
 > 本文件固化项目的全貌、云环境、数据层、功能清单、发布方式与踩坑记录。
 > publishableKey / clientId 属前端公开配置（随代码分发），除此不含任何密钥。
 >
-> 最后更新：2026-11-22 · 当前版本：**v0.2.8**
+> 最后更新：2026-12-06 · 当前版本：**v0.2.9**
 
 ---
 
 ## 0. 快速恢复（无上下文时从这里开始）
 
-1. **确认现状**：`cat VERSION`（0.2.0）；`node output/test-static.js`（静态校验）；
-   `node output/test-daydayup.js`（14 项核心逻辑 mock 测试）。
+1. **确认现状**：`cat VERSION`（0.2.9）；`node output/test-static.js`（静态校验）；
+   `node output/test-daydayup.js`（19 项）、`node output/test-exam-papers.js`（6 项，扫描试卷组卷）
+   等全部 mock 测试。
 2. **继续开发**：读 §2 功能清单 + §3 云环境与数据层 + §6 踩坑记录，避免重复踩坑。
 3. **发布预览**：用 sites skill 对本目录做 sites_deploy（复用 applicationId，见 §5）。
 4. **推送 GitHub**：见 §4（沿用 Kronos 项目的 get_secret.py 读 token）。
@@ -32,7 +33,7 @@
 | GitHub 仓库 | `jikhotel/daydayup`（main） |
 | 前身 | subject-checkin v1.x（语文学科打卡），已废弃 |
 
-**版本**：v0.2.0 = 推倒重做第一版 → v0.2.1 = 真机 PDF 修复 → v0.2.2 = 年级逐级可选 → v0.2.3 = 解答题（AI 阅卷）→ v0.2.4 = bug 修复一批 → v0.2.5 = 回退增强 → v0.2.6 = PDF 换根本方案（长图+视口分页，能生成但会把字切两半）→ v0.2.7 = 逐页排版（一行字不跨页）→ v0.2.8 = 去手机登录页，微信静默登录直接进入（保留用户信息）。
+**版本**：v0.2.0 = 推倒重做第一版 → v0.2.1 = 真机 PDF 修复 → v0.2.2 = 年级逐级可选 → v0.2.3 = 解答题（AI 阅卷）→ v0.2.4 = bug 修复一批 → v0.2.5 = 回退增强 → v0.2.6 = PDF 换根本方案（长图+视口分页，能生成但会把字切两半）→ v0.2.7 = 逐页排版（一行字不跨页）→ v0.2.8 = 去手机登录页，微信静默登录直接进入（保留用户信息）→ v0.2.9 = 接入扫描试卷题（真题/区模拟/重点高中题），出题支持「按整套试卷」与「按来源条件（地区/年份）」两种模式。
 
 ---
 
@@ -46,7 +47,7 @@
 组件 `components/login-panel` 及各页 `onSignedIn` 已删除。
 
 | home（tab·学科） | 9 科网格 + 每科云端题量（`countBySubject`），点学科 → setup |
-| setup（出题配置） | 知识点范围（题库 topic_name 去重）/ 年级（初中·高中·全部）/ 教材版本（默认人教版）/ 题量 stepper 5–40 / 题型多选（单选·多选·判断·填空·解答，v0.2.3 新增解答题）/ 来源多选（题库·AI）；勾选 AI 显示一句话描述（如「人教版高一上诗词古文练习，要有古文翻译」）；双出口：在线做题 / 生成打印卷 |
+| setup（出题配置） | **两种模式（v0.2.9）**：「按来源条件」= 知识点范围 / 年级 / 教材版本（默认人教版）/ 地区 / 年份 / 题量 5–40 / 题型多选（单选·多选·判断·填空·解答）/ 来源多选（原始题库·真题·北京区模拟·重点高中题·市模拟·AI）；「按整套试卷」= 从扫描试卷列表选一套（显示试卷名+题数），忽略年级/知识点筛选。勾 AI 显示一句话描述（如「人教版高一上诗词古文练习，要有古文翻译」）；双出口：在线做题 / 生成打印卷 |
 | quiz（在线答题） | 按题型渲染（单选/多选/判断/填空）、翻题、提交判分（云 AI 判分辅助） |
 | result（结果） | 得分/用时/错题列表；错题一键生成同类巩固题（AI）；巩固题回写题库 |
 | mistakes（tab·错题本） | 错题列表 + 已掌握(mastered)标记 + 隐藏已掌握开关 + 勾选错题 AI 出巩固题 |
@@ -67,12 +68,29 @@
 ### 3.2 数据表
 | 表 | 用途 | 关键列 |
 |---|---|---|
-| `question_bank` | 全量题库（16413 题，来自 cn-math-taxonomy） | subject / grade(7-9初中 10-12高中) / topic_name / type(choice·numeric·short) / prompt / choices / answer / accepts / explanation / source(taxonomy·ai) |
+| `question_bank` | 全量题库 16413 题（cn-math-taxonomy）+ 扫描试卷题 244 题（北京中高考题库，v0.2.9 接入） | subject / grade(7-9初中 10-12高中) / topic_name / type(choice·numeric·short) / prompt / choices / answer / accepts / explanation / source(taxonomy·ai·zhengti·qumoni·xuexiao·shimoni) / **origin(zhenti·shimoni·qumoni·xuexiao·taxonomy·ai) / region / semester / year** |
 | `quiz_sessions` | 练习会话 | subject / textbook / questionCount / correctCount / durationSec / source(bank·generate·mistake) |
 | `quiz_questions` | 会话题目+作答 | sessionId / type / stem / options / answer / accepts / isCorrect / userAnswer / mastered |
 
 ### 3.3 题型映射（应用 ↔ 题库）
 `single/multi → choice`；`blank → numeric`；`solve → short`（`bank.appTypesToBankTypes`）。题库 short 行经 `toAppQuestion` 转为应用 `solve`（解答题，AI 阅卷）。
+
+### 3.5 扫描试卷题（v0.2.9 接入，来自 exam-paper-to-qbank skill）
+北京中高考题库扫描入库写入**同一张** `question_bank` 表（applicationId 同为 `wbapp_UpqjqB4h7FM0hgMavsaNw8`），共 244 题，v2 新增四维溯源字段。真实数据分布（已用云数据库 SQL group by 确认）：
+
+| origin | source 实际值 | 题数 | 说明 |
+|---|---|---|---|
+| zhenti | `zhengti` | 132 | 北京高考/中考真题，region=北京，grade=9(中考)/12(高考) |
+| qumoni | `qumoni` | 107 | 北京各区模拟（海淀/昌平/朝阳/东城/丰台/西城/通州/房山），grade=12 |
+| xuexiao | `xuexiao` | 5 | 重点高中月考（清华附中/八十中），grade=12 |
+| shimoni | `shimoni` | 0 | 北京市级模拟暂无数据（字段保留） |
+
+- ⚠️ **真题拼写坑**：`source='zhengti'` 但 `origin='zhenti'`（origin 少个 g）。`bank.SOURCES` 用 source 值注册，`bank.SOURCE_ALIASES` 把 `zhenti`→`zhengti` 兜底，`ORIGINS` 用 origin 值做条件筛选。
+- 题型仅 choice/numeric/short（无 multi/judge），故扫描题选多选/判断题型时抽不到对应题（属正常）。
+- 试卷身份：`topic_id`（如 `zk2023_bj_math`/`qm2027_hd_moni_math`）+ `topic_name`；题目 id = `<topic_id>_q<两位题号>`。
+- `listPapers({subject, origin, region, year})` 按 topic_id 去重汇总试卷列表（含每卷题数），供 setup 页试卷 picker。
+- `drawQuestions` 新增 `topicIds / origins / regions / years` 过滤；按试卷模式传 `topicIds` 且 grade='all'（试卷自带 grade=9/12，忽略年级筛选），来源强制 `bank.EXAM_SOURCES`。
+- 真实抽题验证：zk2023 中考数学 28 题、真题+北京+单选 16 题、区模拟+海淀 10 题、重点高中题 3 题。
 
 ### 3.4 全量导入历史（勿重复踩坑）
 REST 直连路径 `{endpoint}/.cloud/database/rest/v1/<表>`，鉴权头 `x-wb-webapp-access-key`。
@@ -152,6 +170,13 @@ env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy -u ALL_PROXY -u al
    光标跳动——onBlankInput 只更新圆点 answered，切题时再 _refreshView 同步输入值。
 12. **只勾 AI 出题（v0.2.4 修）**：setup 只勾 AI 时不能再调 drawQuestions（空 sources 会
    回退成抽全部来源的题库题，AI 被跳过）。
+13. **扫描题 source/origin 拼写不一致（v0.2.9 修）**：真题 `source='zhengti'`、
+   `origin='zhenti'`（origin 少个 g）。来源 chips 的 key 必须用 source 值，
+   用 origin 值（zhenti）过滤 source 会 0 命中；`SOURCE_ALIASES` 已做兜底归一。
+   新题库接入务必先 SQL group by 看真实 source/origin 值，别照文档猜。
+14. **按试卷抽题的 grade 陷阱（v0.2.9 修）**：扫描题 grade 只有 9/12（中考/高考），
+   若沿用 setup 选定年级（如高一=10）做 gte/lte 过滤会全部落空。按试卷模式强制
+   `grade='all'`（不下发 grade 过滤），因为试卷本身已限定年级范围。
 
 ---
 
@@ -160,6 +185,7 @@ env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy -u ALL_PROXY -u al
 | 文件 | 覆盖 |
 |---|---|
 | `output/test-auth.js` | 6 项：已有会话复用保用户信息 / wx.login 静默换会话带 appid / getSession 报错也静默 / 静默失败匿名进入 / resetSession 重登 |
+| `output/test-exam-papers.js` | 6 项：来源注册 / listPapers 去重与 origin·region·year 过滤 / drawQuestions 按试卷 topicIds 抽题 / 真题 zhenti→zhengti 归一 / 溯源过滤下发 |
 
 （其余测试见下表）
 
@@ -174,9 +200,13 @@ mock 方式：require.cache 注入 fake cloud；`global.Page/wx/getApp` stub。
 
 ---
 
-## 8. 状态快照（2026-11-22）
+## 8. 状态快照（2026-12-06 · v0.2.9）
 
-- 代码：7 页 + 6 utils + login-panel 组件全部就位；静态校验 + 14 项 mock 测试全过。
+- 代码：7 页 + 6 utils 全部就位；静态校验 + 6 个测试脚本（14+6+3+3+6+6 项）全过。
+- 题库：云端 `question_bank` = 16413 原始题 + 244 扫描试卷题（真题132/区模拟107/
+  重点高中5），904 学科覆盖；扫描题已按 24 套试卷（topic_id）组织，可用 origin/region/
+  year 多维筛选。
+- 出题：setup 支持「按整套试卷」与「按来源条件（含地区/年份）」两种模式，试卷按题量不足
+  时可勾 AI 补足；AI 题照旧回写题库。
 - 未验证：真机答题/打印/登录流程（沙盒无法真机跑）；发布需用户在预览面板点「分享」。
-- 题库：16413 题在云端 `question_bank`，subject 字段已按 9 学科覆盖（数学为原始主体，
-  其他学科题量以实际 countBySubject 为准）。
+- 本机 `cn-math-taxonomy` 静态服务在 8000 端口（后台 task Dy7reW），如不需可停。

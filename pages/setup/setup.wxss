@@ -2,6 +2,12 @@
 .head-title { display: block; font-size: 42rpx; font-weight: 800; color: #1b2230; }
 .head-desc { display: block; margin-top: 10rpx; font-size: 25rpx; color: #8a9099; line-height: 1.5; }
 
+/* 出题模式切换 */
+.mode-switch { display: flex; gap: 12rpx; margin: 0 0 24rpx; padding: 6rpx; background: #eef1f5; border-radius: 14rpx; }
+.mode-item { flex: 1; text-align: center; padding: 18rpx 0; font-size: 27rpx; font-weight: 600; color: #6b7280; border-radius: 10rpx; transition: all .18s ease; }
+.mode-item.active { background: #fff; color: #3a7afe; box-shadow: 0 2rpx 10rpx rgba(58,122,254,.15); }
+.paper-value { max-width: 460rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .prompt-input {
     box-sizing: border-box; width: 100%; min-height: 140rpx;
     padding: 20rpx 24rpx; border: 2rpx solid #e3e6eb; border-radius: 14rpx;

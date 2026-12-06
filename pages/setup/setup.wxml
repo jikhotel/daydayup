@@ -7,33 +7,92 @@
     <block wx:if="{{authState === 'signed-in'}}">
         <view class="head">
             <text class="head-title">{{subjectName}} · 出题</text>
-            <text class="head-desc">配好范围与来源，组卷后可在线答题或生成 PDF 打印</text>
+            <text class="head-desc">选整套试卷或按来源条件组卷，可在线答题或生成 PDF 打印</text>
         </view>
 
-        <view class="card">
-            <view class="card-label">出题范围</view>
+        <!-- 出题模式切换 -->
+        <view class="mode-switch">
+            <view class="mode-item {{paperMode === item.key ? 'active' : ''}}"
+                  wx:for="{{paperModes}}" wx:key="key"
+                  data-mode="{{item.key}}" bindtap="onPaperModeChange">{{item.name}}</view>
+        </view>
 
-            <view class="field-row">
-                <text class="field-name">知识点</text>
-                <picker mode="selector" range="{{topics}}" value="{{topicIndex}}" bindchange="onTopicChange">
-                    <view class="field-value">{{topics[topicIndex] || '加载中…'}} ‹</view>
-                </picker>
+        <!-- 按整套试卷 -->
+        <block wx:if="{{paperMode === 'paper'}}">
+            <view class="card">
+                <view class="card-label">选择试卷</view>
+                <view class="field-row">
+                    <text class="field-name">试卷</text>
+                    <picker mode="selector" range="{{paperLabels}}" value="{{paperIndex}}" bindchange="onPaperChange">
+                        <view class="field-value paper-value">{{paperLabels[paperIndex] || '加载中…'}} ‹</view>
+                    </picker>
+                </view>
+                <text class="field-hint">题目来自所选试卷的原题；试卷自带题量可能少于设定值，可勾选 AI 补足。选卷后忽略年级/知识点筛选。</text>
             </view>
+        </block>
 
-            <view class="field-row">
-                <text class="field-name">年级</text>
-                <picker mode="selector" range="{{grades}}" value="{{gradeIndex}}" bindchange="onGradeChange">
-                    <view class="field-value">{{grades[gradeIndex]}} ‹</view>
-                </picker>
+        <!-- 按来源条件 -->
+        <block wx:else>
+            <view class="card">
+                <view class="card-label">出题范围</view>
+
+                <view class="field-row">
+                    <text class="field-name">知识点</text>
+                    <picker mode="selector" range="{{topics}}" value="{{topicIndex}}" bindchange="onTopicChange">
+                        <view class="field-value">{{topics[topicIndex] || '加载中…'}} ‹</view>
+                    </picker>
+                </view>
+
+                <view class="field-row">
+                    <text class="field-name">年级</text>
+                    <picker mode="selector" range="{{grades}}" value="{{gradeIndex}}" bindchange="onGradeChange">
+                        <view class="field-value">{{grades[gradeIndex]}} ‹</view>
+                    </picker>
+                </view>
+
+                <view class="field-row">
+                    <text class="field-name">教材版本</text>
+                    <picker mode="selector" range="{{publishers}}" value="{{publisherIndex}}" bindchange="onPublisherChange">
+                        <view class="field-value">{{publishers[publisherIndex]}} ‹</view>
+                    </picker>
+                </view>
+
+                <view class="field-row">
+                    <text class="field-name">地区</text>
+                    <picker mode="selector" range="{{regionOptions}}" value="{{regionIndex}}" bindchange="onRegionChange">
+                        <view class="field-value">{{regionOptions[regionIndex]}} ‹</view>
+                    </picker>
+                </view>
+
+                <view class="field-row">
+                    <text class="field-name">年份</text>
+                    <picker mode="selector" range="{{yearOptions}}" value="{{yearIndex}}" bindchange="onYearChange">
+                        <view class="field-value">{{yearOptions[yearIndex]}} ‹</view>
+                    </picker>
+                </view>
+
+                <view class="field-row">
+                    <text class="field-name">题量</text>
+                    <view class="stepper">
+                        <view class="step-btn" bindtap="countMinus">−</view>
+                        <text class="step-value">{{questionCount}} 题</text>
+                        <view class="step-btn" bindtap="countPlus">＋</view>
+                    </view>
+                </view>
+
+                <view class="field-row column">
+                    <text class="field-name">题型（可多选）</text>
+                    <view class="chip-grid">
+                        <view class="chip {{item.checked ? 'active' : ''}}"
+                              wx:for="{{typeOptions}}" wx:key="key"
+                              data-key="{{item.key}}" bindtap="toggleType">{{item.name}}</view>
+                    </view>
+                </view>
             </view>
+        </block>
 
-            <view class="field-row">
-                <text class="field-name">教材版本</text>
-                <picker mode="selector" range="{{publishers}}" value="{{publisherIndex}}" bindchange="onPublisherChange">
-                    <view class="field-value">{{publishers[publisherIndex]}} ‹</view>
-                </picker>
-            </view>
-
+        <!-- 题量在按试卷模式下也需要 -->
+        <view class="card" wx:if="{{paperMode === 'paper'}}">
             <view class="field-row">
                 <text class="field-name">题量</text>
                 <view class="stepper">
@@ -42,7 +101,6 @@
                     <view class="step-btn" bindtap="countPlus">＋</view>
                 </view>
             </view>
-
             <view class="field-row column">
                 <text class="field-name">题型（可多选）</text>
                 <view class="chip-grid">
@@ -60,9 +118,10 @@
                       wx:for="{{sourceOptions}}" wx:key="key"
                       data-key="{{item.key}}" bindtap="toggleSource">{{item.name}}</view>
             </view>
-            <text class="field-hint">都勾选时题库优先、AI 补足；AI 出的题会自动积累进题库</text>
+            <text class="field-hint" wx:if="{{paperMode === 'source'}}">可多选；题库优先、AI 补足；AI 出的题会自动积累进题库</text>
+            <text class="field-hint" wx:else>按试卷出题时题目固定来自所选试卷，此处来源仅在勾选 AI 补足时生效</text>
 
-            <block wx:if="{{sourceOptions[1].checked}}">
+            <block wx:if="{{aiChecked}}">
                 <text class="field-name" style="display:block;margin:24rpx 0 14rpx;">AI 出题要求（一句话描述）</text>
                 <textarea class="prompt-input" maxlength="200" placeholder="例如：人教版高一上诗词古文练习，要有古文翻译"
                           value="{{prompt}}" bindinput="onPromptInput"></textarea>

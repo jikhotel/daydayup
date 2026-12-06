@@ -30,11 +30,34 @@ const GRADE_ALL = GRADES[GRADES.length - 1];
 // 教材版本（题库无版本字段，版本用于 AI 出题语境与试卷页眉）。
 const PUBLISHERS = ['人教版', '北师大版', '苏教版', '外研版', '译林版', '自定义'];
 
-// 来源约定：taxonomy = 原始题库；ai = AI 生成积累。后续新题库在此注册。
+// 来源约定（对应 question_bank.source 实际取值）：
+// taxonomy=原始题库；zhengti=真题（注意 source='zhengti' 而 origin='zhenti'）；
+// qumoni=北京区模拟；xuexiao=重点高中题；shimoni=市模拟（当前无数据）；ai=AI 生成积累。
 const SOURCES = [
-    { key: 'taxonomy', name: '原始题库', desc: 'cn-math-taxonomy 各学科题库' },
-    { key: 'ai', name: 'AI 生成', desc: '出题时 AI 生成并自动积累' },
+    { key: 'taxonomy', name: '原始题库', desc: 'cn-math-taxonomy 各学科题库', origin: 'taxonomy' },
+    { key: 'zhengti', name: '真题', desc: '北京高考/中考真题', origin: 'zhenti' },
+    { key: 'qumoni', name: '北京区模拟', desc: '海淀/西城/东城等区模拟题', origin: 'qumoni' },
+    { key: 'xuexiao', name: '重点高中题', desc: '重点中学月考/期中期末', origin: 'xuexiao' },
+    { key: 'shimoni', name: '市模拟', desc: '北京市级模拟题（暂无数据）', origin: 'shimoni' },
+    { key: 'ai', name: 'AI 生成', desc: '出题时 AI 生成并自动积累', origin: 'ai' },
 ];
+
+// 扫描试卷来源（非 taxonomy/ai），用于试卷列表查询与「按试卷出题」。
+const EXAM_SOURCES = ['zhengti', 'qumoni', 'xuexiao', 'shimoni'];
+
+// origin 维度（语义统一，真题为 'zhenti'），供来源条件筛选使用。
+const ORIGINS = [
+    { key: 'zhenti', name: '真题', source: 'zhengti' },
+    { key: 'qumoni', name: '北京区模拟', source: 'qumoni' },
+    { key: 'xuexiao', name: '重点高中题', source: 'xuexiao' },
+    { key: 'shimoni', name: '市模拟', source: 'shimoni' },
+];
+
+// 地区（来自 question_bank 真实数据统计）。
+const REGIONS = ['北京', '海淀', '西城', '东城', '朝阳', '丰台', '昌平', '通州', '房山'];
+
+// source 别名兼容：origin 拼写 'zhenti' -> source 实际值 'zhengti'。
+const SOURCE_ALIASES = { zhenti: 'zhengti' };
 
 function safely(executor) {
     return Promise.resolve()
@@ -68,6 +91,14 @@ function toAppQuestion(row) {
         bankId: row.id,
         source: row.source,
         poem: row.topic_name || '',
+        // 试卷溯源字段（扫描试卷题才有值；taxonomy/ai 通常为空）
+        topicId: row.topic_id || '',
+        topicName: row.topic_name || '',
+        origin: row.origin || '',
+        region: row.region || '',
+        semester: row.semester || '',
+        year: row.year || null,
+        difficulty: row.difficulty || '',
     };
 }
 
@@ -123,18 +154,64 @@ function listTopics(code) {
     });
 }
 
-// 抽题：subject + 年级区间 + 知识点范围（可多选）+ 来源（可多选）+ 题型。
+// 扫描试卷列表：按学科 + 可选 origin/region/year 过滤，按 topic_id 去重汇总。
+// 返回 [{ topicId, topicName, origin, region, semester, year, count, sources }]。
+function listPapers(config) {
+    const cfg = config || {};
+    return safely(async () => {
+        let query = cloud.database.from('question_bank')
+            .select('id, source, subject, topic_id, topic_name, origin, region, semester, year')
+            .eq('subject', cfg.subject)
+            .in('source', EXAM_SOURCES);
+        if (cfg.origin) query = query.eq('origin', cfg.origin);
+        if (cfg.region) query = query.eq('region', cfg.region);
+        if (cfg.year) query = query.eq('year', Number(cfg.year));
+        const res = await query.limit(1000);
+        if (res.error) throw res.error;
+        const map = {};
+        (res.data || []).forEach((r) => {
+            const tid = r.topic_id || '';
+            if (!tid) return;
+            if (!map[tid]) {
+                map[tid] = {
+                    topicId: tid,
+                    topicName: r.topic_name || tid,
+                    origin: r.origin || '',
+                    region: r.region || '',
+                    semester: r.semester || '',
+                    year: r.year || null,
+                    count: 0,
+                    sources: {},
+                };
+            }
+            map[tid].count += 1;
+            map[tid].sources[r.source] = (map[tid].sources[r.source] || 0) + 1;
+        });
+        const papers = Object.keys(map).map((k) => map[k]);
+        papers.sort((a, b) => (b.year || 0) - (a.year || 0) || String(a.topicName).localeCompare(String(b.topicName)));
+        return { data: papers, error: null };
+    });
+}
+
+// 抽题：subject + 年级区间 + 知识点范围（可多选）+ 来源（可多选）+ 题型
+// + 按试卷 topicId / origin / region / year 溯源过滤（扫描试卷题）。
 function drawQuestions(config) {
     const cfg = config || {};
     const subject = cfg.subject;
-    const sources = Array.isArray(cfg.sources) && cfg.sources.length > 0 ? cfg.sources : SOURCES.map((s) => s.key);
+    // 来源做别名归一：'zhenti'(origin 拼写) -> 'zhengti'(source 实际值)
+    const rawSources = Array.isArray(cfg.sources) && cfg.sources.length > 0 ? cfg.sources : SOURCES.map((s) => s.key);
+    const sources = rawSources.map((s) => SOURCE_ALIASES[s] || s);
     const count = Math.max(1, Math.min(40, Number(cfg.count) || 10));
     const grade = GRADES.find((g) => g.key === cfg.grade) || GRADE_ALL;
     const topics = Array.isArray(cfg.topics) ? cfg.topics.filter(Boolean) : [];
     const bankTypes = appTypesToBankTypes(cfg.types);
+    const topicIds = Array.isArray(cfg.topicIds) ? cfg.topicIds.filter(Boolean) : [];
+    const origins = Array.isArray(cfg.origins) ? cfg.origins.filter(Boolean) : [];
+    const regions = Array.isArray(cfg.regions) ? cfg.regions.filter(Boolean) : [];
+    const years = Array.isArray(cfg.years) ? cfg.years.filter((y) => y !== '' && y != null).map(Number) : [];
     return safely(async () => {
         let query = cloud.database.from('question_bank')
-            .select('id, source, subject, topic_id, topic_name, type, difficulty, prompt, choices, answer, accepts, explanation, knowledge_point')
+            .select('id, source, subject, topic_id, topic_name, type, difficulty, prompt, choices, answer, accepts, explanation, knowledge_point, origin, region, semester, year')
             .eq('subject', subject)
             .in('source', sources)
             .in('type', bankTypes.length > 0 ? bankTypes : ALL_BANK_TYPES);
@@ -143,6 +220,10 @@ function drawQuestions(config) {
             query = query.gte('grade', grade.min).lte('grade', grade.max);
         }
         if (topics.length > 0) query = query.in('topic_name', topics);
+        if (topicIds.length > 0) query = query.in('topic_id', topicIds);
+        if (origins.length > 0) query = query.in('origin', origins);
+        if (regions.length > 0) query = query.in('region', regions);
+        if (years.length > 0) query = query.in('year', years);
         const res = await query.limit(300);
         if (res.error) throw res.error;
         const pool = shuffle(res.data || []).slice(0, count);
@@ -196,8 +277,12 @@ module.exports = {
     GRADE_ALL,
     PUBLISHERS,
     SOURCES,
+    EXAM_SOURCES,
+    ORIGINS,
+    REGIONS,
     countBySubject,
     listTopics,
+    listPapers,
     drawQuestions,
     appTypesToBankTypes,
     saveGeneratedToBank,

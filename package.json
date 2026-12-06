@@ -1,7 +1,7 @@
 {
   "name": "daydayup",
-  "version": "0.2.8",
-  "description": "DayDayUp 做题小程序（基于 cn-math-taxonomy 云题库）",
+  "version": "0.2.9",
+  "description": "DayDayUp 做题小程序（cn-math-taxonomy 题库 + 北京中高考扫描试卷题，支持按试卷/来源组卷）",
   "dependencies": {
     "@tencent-ai/workbuddy-cloud-sdk": "^0.1.4-dev.71e5d1e.202611161655"
   }
