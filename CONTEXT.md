@@ -4,7 +4,7 @@
 > 本文件固化项目的全貌、云环境、数据层、功能清单、发布方式与踩坑记录。
 > publishableKey / clientId 属前端公开配置（随代码分发），除此不含任何密钥。
 >
-> 最后更新：2026-12-06 · 当前版本：**v0.2.10**
+> 最后更新：2026-12-06 · 当前版本：**v0.2.11**
 
 ---
 
@@ -33,7 +33,7 @@
 | GitHub 仓库 | `jikhotel/daydayup`（main） |
 | 前身 | subject-checkin v1.x（语文学科打卡），已废弃 |
 
-**版本**：v0.2.0 = 推倒重做第一版 → v0.2.1 = 真机 PDF 修复 → v0.2.2 = 年级逐级可选 → v0.2.3 = 解答题（AI 阅卷）→ v0.2.4 = bug 修复一批 → v0.2.5 = 回退增强 → v0.2.6 = PDF 换根本方案（长图+视口分页，能生成但会把字切两半）→ v0.2.7 = 逐页排版（一行字不跨页）→ v0.2.8 = 去手机登录页，微信静默登录直接进入（保留用户信息）→ v0.2.9 = 接入扫描试卷题（真题/区模拟/重点高中题），出题支持「按整套试卷」与「按来源条件（地区/年份）」两种模式 → v0.2.10 = 按试卷模式去掉题量/题型选项（整卷全出），改「试卷类别（真题/区模拟/校模拟·期中期末）+ 年份」两级快速定位；移除市模拟（北京无市级模拟题）。
+**版本**：v0.2.0 = 推倒重做第一版 → v0.2.1 = 真机 PDF 修复 → v0.2.2 = 年级逐级可选 → v0.2.3 = 解答题（AI 阅卷）→ v0.2.4 = bug 修复一批 → v0.2.5 = 回退增强 → v0.2.6 = PDF 换根本方案（长图+视口分页，能生成但会把字切两半）→ v0.2.7 = 逐页排版（一行字不跨页）→ v0.2.8 = 去手机登录页，微信静默登录直接进入（保留用户信息）→ v0.2.9 = 接入扫描试卷题（真题/区模拟/重点高中题），出题支持「按整套试卷」与「按来源条件（地区/年份）」两种模式 → v0.2.10 = 按试卷模式去掉题量/题型选项（整卷全出），改「试卷类别 + 年份」两级快速定位；移除市模拟（北京无市级模拟题）→ v0.2.11 = 订正真题 source 拼写 `zhengti`→`zhenti`（真实数据无 g，此前真题 8 套卷查不到），简化按试卷 UI（去掉步骤标签与小字，试卷类别改「真题/区模拟/校级」，默认真题），修复年份/试卷不可选。
 
 ---
 
@@ -47,7 +47,7 @@
 组件 `components/login-panel` 及各页 `onSignedIn` 已删除。
 
 | home（tab·学科） | 9 科网格 + 每科云端题量（`countBySubject`），点学科 → setup |
-| setup（出题配置） | **两种模式（v0.2.10）**：「按整套试卷」= 第 1 步选类别（真题 / 区模拟 / 校模拟·期中期末）→ 第 2 步选年份+试卷（显示试卷名+题数），选中后整卷原题全出，**无题量/题型选项**、不触发 AI、忽略年级/知识点；「按来源条件」= 知识点范围 / 年级 / 教材版本（默认人教版）/ 地区 / 年份 / 题量 5–40 / 题型多选（单选·多选·判断·填空·解答）/ 来源多选（原始题库·真题·北京区模拟·重点高中题·AI，无市模拟）；勾 AI 显示一句话描述（如「人教版高一上诗词古文练习，要有古文翻译」）；双出口：在线做题 / 生成打印卷 |
+| setup（出题配置） | **两种模式（v0.2.11）**：「按整套试卷」= 单卡内连贯三选：试卷类型（**真题 / 区模拟 / 校级**，默认真题）→ 年份 → 具体试卷（显示试卷名+题数），无步骤标签/无解释小字；选中后整卷原题全出，**无题量/题型选项**、不触发 AI、忽略年级/知识点；「按来源条件」= 知识点范围 / 年级 / 教材版本（默认人教版）/ 地区 / 年份 / 题量 5–40 / 题型多选（单选·多选·判断·填空·解答）/ 来源多选（原始题库·真题·北京区模拟·重点高中题·AI，无市模拟）；勾 AI 显示一句话描述（如「人教版高一上诗词古文练习，要有古文翻译」）；双出口：在线做题 / 生成打印卷 |
 | quiz（在线答题） | 按题型渲染（单选/多选/判断/填空）、翻题、提交判分（云 AI 判分辅助） |
 | result（结果） | 得分/用时/错题列表；错题一键生成同类巩固题（AI）；巩固题回写题库 |
 | mistakes（tab·错题本） | 错题列表 + 已掌握(mastered)标记 + 隐藏已掌握开关 + 勾选错题 AI 出巩固题 |
@@ -68,7 +68,7 @@
 ### 3.2 数据表
 | 表 | 用途 | 关键列 |
 |---|---|---|
-| `question_bank` | 全量题库 16413 题（cn-math-taxonomy）+ 扫描试卷题 244 题（北京中高考题库，v0.2.9 接入） | subject / grade(7-9初中 10-12高中) / topic_name / type(choice·numeric·short) / prompt / choices / answer / accepts / explanation / source(taxonomy·ai·zhengti·qumoni·xuexiao·shimoni) / **origin(zhenti·shimoni·qumoni·xuexiao·taxonomy·ai) / region / semester / year** |
+| `question_bank` | 全量题库 16413 题（cn-math-taxonomy）+ 扫描试卷题 244 题（北京中高考题库，v0.2.9 接入） | subject / grade(7-9初中 10-12高中) / topic_name / type(choice·numeric·short) / prompt / choices / answer / accepts / explanation / source(taxonomy·ai·zhenti·qumoni·xuexiao) / **origin(zhenti·qumoni·xuexiao·taxonomy·ai) / region / semester / year** |
 | `quiz_sessions` | 练习会话 | subject / textbook / questionCount / correctCount / durationSec / source(bank·generate·mistake) |
 | `quiz_questions` | 会话题目+作答 | sessionId / type / stem / options / answer / accepts / isCorrect / userAnswer / mastered |
 
@@ -80,13 +80,13 @@
 
 | origin | source 实际值 | 题数 | 说明 |
 |---|---|---|---|
-| zhenti | `zhengti` | 132 | 北京高考/中考真题，region=北京，grade=9(中考)/12(高考) |
+| zhenti | `zhenti` | 132 | 北京高考/中考真题（8 套卷），region=北京，grade=9(中考)/12(高考)；数学 2 套（2023 中考 28 题 / 2019 高考 12 题） |
 | qumoni | `qumoni` | 107 | 北京各区模拟（海淀/昌平/朝阳/东城/丰台/西城/通州/房山），grade=12 |
 | xuexiao | `xuexiao` | 5 | 重点高中月考/期中/期末（清华附中/八十中），grade=12 |
 | ~~shimoni~~ | ~~`shimoni`~~ | 0 | ~~北京市级模拟无数据~~；v0.2.10 已从来源/类别中移除（北京高考各区自命题，无市模拟） |
 
-- ⚠️ **真题拼写坑**：`source='zhengti'` 但 `origin='zhenti'`（origin 少个 g）。`bank.SOURCES` 用 source 值注册，`bank.SOURCE_ALIASES` 把 `zhenti`→`zhengti` 兜底，`ORIGINS` 用 origin 值做条件筛选。
-- v0.2.10：来源 chips 与试卷类别均为 3 类（真题/区模拟/校模拟·期中期末），不出现「市模拟」。`setup.applyPaperFilter()` 按类别（origin）+ 年份两级过滤试卷，`buildPaper()` 按试卷模式整卷原題全出（types=[] 不过滤、count=试卷题数、不触发 AI）。
+- ⚠️ **真题拼写坑（v0.2.11 订正）**：此前误以为 `source='zhengti'`/`origin='zhenti'` 拼写不同。**2026-12-06 用 SQL 实测确认真实数据两者均为 `zhenti`（都不带 g）**：`SELECT source,origin,count(*) FROM question_bank WHERE source NOT IN('taxonomy','ai') GROUP BY source,origin` → `zhenti/zhenti=132`。代码 v0.2.9~v0.2.10 用 `zhengti` 查 source，导致 8 套真题卷从来查不到（用户报「真题下不能选年份/试卷」）。v0.2.11 全部改为 `zhenti`，`SOURCE_ALIASES={zhengti:'zhenti'}` 仅兜底历史误写。**以后核查字段以真实 SQL 为准，别信文档里的旧拼写。**
+- v0.2.11：来源 chips 与试卷类别 3 类（**真题 / 区模拟 / 校级**），默认真题。`setup.applyPaperFilter()` 按类别（origin）+ 年份过滤试卷；按试卷 UI 去掉步骤标签与解释小字，单卡内连贯三选。`buildPaper()` 按试卷模式整卷原題全出（types=[] 不过滤、count=试卷题数、不触发 AI）。
 - 题型仅 choice/numeric/short（无 multi/judge），故扫描题选多选/判断题型时抽不到对应题（属正常）。
 - 试卷身份：`topic_id`（如 `zk2023_bj_math`/`qm2027_hd_moni_math`）+ `topic_name`；题目 id = `<topic_id>_q<两位题号>`。
 - `listPapers({subject, origin, region, year})` 按 topic_id 去重汇总试卷列表（含每卷题数），供 setup 页试卷 picker。
@@ -171,10 +171,11 @@ env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy -u ALL_PROXY -u al
    光标跳动——onBlankInput 只更新圆点 answered，切题时再 _refreshView 同步输入值。
 12. **只勾 AI 出题（v0.2.4 修）**：setup 只勾 AI 时不能再调 drawQuestions（空 sources 会
    回退成抽全部来源的题库题，AI 被跳过）。
-13. **扫描题 source/origin 拼写不一致（v0.2.9 修）**：真题 `source='zhengti'`、
-   `origin='zhenti'`（origin 少个 g）。来源 chips 的 key 必须用 source 值，
-   用 origin 值（zhenti）过滤 source 会 0 命中；`SOURCE_ALIASES` 已做兜底归一。
-   新题库接入务必先 SQL group by 看真实 source/origin 值，别照文档猜。
+13. **真题 source 拼写（v0.2.11 订正）**：真实数据 `source='zhenti'`、`origin='zhenti'`
+   （都不带 g）。v0.2.9~v0.2.10 误记为 `source='zhengti'`（带 g）并用它查库，导致
+   8 套真题卷全部 0 命中、用户看到「真题下年份/试卷不可选」。教训：来源 key 必须
+   用真实 SQL group by 得到的 source 值，**别信文档里的拼写**；旧误写由
+   `SOURCE_ALIASES={zhengti:'zhenti'}` 兜底。新题库接入第一步永远是 SQL 实测。
 14. **按试卷抽题的 grade 陷阱（v0.2.9 修）**：扫描题 grade 只有 9/12（中考/高考），
    若沿用 setup 选定年级（如高一=10）做 gte/lte 过滤会全部落空。按试卷模式强制
    `grade='all'`（不下发 grade 过滤），因为试卷本身已限定年级范围。
@@ -186,7 +187,7 @@ env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy -u ALL_PROXY -u al
 | 文件 | 覆盖 |
 |---|---|
 | `output/test-auth.js` | 6 项：已有会话复用保用户信息 / wx.login 静默换会话带 appid / getSession 报错也静默 / 静默失败匿名进入 / resetSession 重登 |
-| `output/test-exam-papers.js` | 6 项：来源注册 / listPapers 去重与 origin·region·year 过滤 / drawQuestions 按试卷 topicIds 抽题 / 真题 zhenti→zhengti 归一 / 溯源过滤下发 |
+| `output/test-exam-papers.js` | 9 项：来源注册（真题 key=zhenti 不带 g）/ listPapers 去重与 origin·region·year 过滤 / drawQuestions 按试卷 topicIds 抽题 / 历史误写 zhengti→zhenti 归一 / 溯源过滤下发 / setup 类别+年份定位 / 默认真题可选年份试卷（回归「不能选」）/ 整卷不触发 AI |
 
 （其余测试见下表）
 
@@ -201,13 +202,14 @@ mock 方式：require.cache 注入 fake cloud；`global.Page/wx/getApp` stub。
 
 ---
 
-## 8. 状态快照（2026-12-06 · v0.2.10）
+## 8. 状态快照（2026-12-06 · v0.2.11）
 
-- 代码：7 页 + 6 utils 全部就位；静态校验 + 6 个测试脚本（19+8+3+3+6 项 + 静态）全过。
+- 代码：7 页 + 6 utils 全部就位；静态校验 + 6 个测试脚本（19+9+3+3+6 项 + 静态）全过。
 - 题库：云端 `question_bank` = 16413 原始题 + 244 扫描试卷题（真题132/区模拟107/
-  重点高中5），扫描题按 24 套试卷（topic_id）组织，可用 origin/region/year 多维筛选。
-- 出题：setup 两种模式——「按整套试卷」= 试卷类别（真题/区模拟/校模拟·期中期末）
-  + 年份两级定位 → 选中整卷原題全出（无题量/题型选项，不触发 AI）；「按来源条件」=
-  地区/年份/题量/题型 + 来源多选（已移除市模拟），题库不足可勾 AI 补足并回写题库。
+  重点高中5），扫描题按 28 套试卷（topic_id）组织，可用 origin/region/year 多维筛选。
+- 出题：setup 两种模式——「按整套试卷」= 单卡连贯三选「试卷类型（真题/区模拟/校级，
+  默认真题）→ 年份 → 试卷」→ 整卷原題全出（无题量/题型选项，不触发 AI），真题 source
+  拼写已订正为 `zhenti`（8 套卷可正常列出）；「按来源条件」= 地区/年份/题量/题型 +
+  来源多选（已移除市模拟），题库不足可勾 AI 补足并回写题库。
 - 未验证：真机答题/打印/登录流程（沙盒无法真机跑）；发布需用户在预览面板点「分享」。
 - 本机 `cn-math-taxonomy` 静态服务在 8000 端口（后台 task Dy7reW），如不需可停。

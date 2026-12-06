@@ -10,11 +10,11 @@ const TYPE_OPTIONS = [
     { key: 'solve', name: '解答题', checked: false },
 ];
 
-// 来源 chips：与 question_bank.source 实际取值对应（真题 source='zhengti'，origin='zhenti'）。
+// 来源 chips：与 question_bank.source 实际取值对应（真题 source=origin='zhenti'，不带 g）。
 // 北京无市级模拟题，故不注册 shimoni。
 const SOURCE_OPTIONS = [
     { key: 'taxonomy', name: '原始题库', checked: true },
-    { key: 'zhengti', name: '真题', checked: false },
+    { key: 'zhenti', name: '真题', checked: false },
     { key: 'qumoni', name: '北京区模拟', checked: false },
     { key: 'xuexiao', name: '重点高中题', checked: false },
     { key: 'ai', name: 'AI 生成', checked: false },
@@ -25,7 +25,7 @@ const PAPER_MODES = [
     { key: 'paper', name: '按整套试卷' },
 ];
 
-// 试卷类别（对应 origin）：快速定位真题 / 区模拟 / 校模拟·期中期末。北京无市模拟。
+// 试卷类别（对应 origin）：真题 / 区模拟 / 校级。北京无市模拟。
 const PAPER_CATEGORIES = bank.ORIGINS.map((o) => ({ key: o.key, name: o.name }));
 
 Page({
@@ -45,7 +45,7 @@ Page({
         paperModes: PAPER_MODES,
         paperMode: 'source',                 // 'source'=按来源条件 / 'paper'=按整套试卷
         paperCategories: PAPER_CATEGORIES,
-        paperCategoryIndex: 1,               // 默认「区模拟」
+        paperCategoryIndex: 0,               // 默认「真题」（数据最全，进入即可选年份/试卷）
         papers: [],                          // 当前类别+年份过滤后的试卷（第 0 项为「全部试卷」占位）
         paperLabels: [],                     // picker 显示文本
         paperIndex: 0,

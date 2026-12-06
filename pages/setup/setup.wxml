@@ -17,20 +17,17 @@
                   data-mode="{{item.key}}" bindtap="onPaperModeChange">{{item.name}}</view>
         </view>
 
-        <!-- 按整套试卷：类别 + 年份快速定位，整卷出题（无题量/题型选项） -->
+        <!-- 按整套试卷：试卷类型 → 年份 → 试卷，整卷出题（无题量/题型选项、无步骤说明） -->
         <block wx:if="{{paperMode === 'paper'}}">
             <view class="card">
-                <view class="card-label">第 1 步 · 试卷类别</view>
-                <view class="chip-grid">
-                    <view class="chip {{paperCategoryIndex === index ? 'active' : ''}}"
-                          wx:for="{{paperCategories}}" wx:key="key"
-                          data-index="{{index}}" bindtap="onPaperCategoryChange">{{item.name}}</view>
+                <view class="field-row column">
+                    <text class="field-name">试卷类型</text>
+                    <view class="chip-grid">
+                        <view class="chip {{paperCategoryIndex === index ? 'active' : ''}}"
+                              wx:for="{{paperCategories}}" wx:key="key"
+                              data-index="{{index}}" bindtap="onPaperCategoryChange">{{item.name}}</view>
+                    </view>
                 </view>
-                <text class="field-hint">北京高考由各区自行命题，没有市级模拟题，故只分真题 / 区模拟 / 校模拟·期中期末</text>
-            </view>
-
-            <view class="card">
-                <view class="card-label">第 2 步 · 年份与试卷</view>
                 <view class="field-row">
                     <text class="field-name">年份</text>
                     <picker mode="selector" range="{{paperYearOptions}}" value="{{paperYearIndex}}" bindchange="onPaperYearChange">
@@ -43,7 +40,6 @@
                         <view class="field-value paper-value">{{paperLabels[paperIndex] || '加载中…'}} ‹</view>
                     </picker>
                 </view>
-                <text class="field-hint">按所选试卷原题整卷出题，包含该卷全部题目与题型，无需再设题量/题型。</text>
             </view>
         </block>
 

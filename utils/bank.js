@@ -30,33 +30,33 @@ const GRADE_ALL = GRADES[GRADES.length - 1];
 // 教材版本（题库无版本字段，版本用于 AI 出题语境与试卷页眉）。
 const PUBLISHERS = ['人教版', '北师大版', '苏教版', '外研版', '译林版', '自定义'];
 
-// 来源约定（对应 question_bank.source 实际取值）：
-// taxonomy=原始题库；zhengti=真题（注意 source='zhengti' 而 origin='zhenti'）；
+// 来源约定（对应 question_bank.source 实际取值，v0.2.11 按云端真实数据订正）：
+// taxonomy=原始题库；zhenti=真题（source 与 origin 均为 'zhenti'，不带 g）；
 // qumoni=北京区模拟；xuexiao=重点高中题（月考/期中/期末）；ai=AI 生成积累。
 // 注：北京高考试卷由各区自行命题，无「市级模拟」数据，故不注册 shimoni。
 const SOURCES = [
     { key: 'taxonomy', name: '原始题库', desc: 'cn-math-taxonomy 各学科题库', origin: 'taxonomy' },
-    { key: 'zhengti', name: '真题', desc: '北京高考/中考真题', origin: 'zhenti' },
+    { key: 'zhenti', name: '真题', desc: '北京高考/中考真题', origin: 'zhenti' },
     { key: 'qumoni', name: '北京区模拟', desc: '海淀/西城/东城等区模拟题', origin: 'qumoni' },
     { key: 'xuexiao', name: '重点高中题', desc: '重点中学月考/期中期末', origin: 'xuexiao' },
     { key: 'ai', name: 'AI 生成', desc: '出题时 AI 生成并自动积累', origin: 'ai' },
 ];
 
 // 扫描试卷来源（非 taxonomy/ai），用于试卷列表查询与「按试卷出题」。北京无市模拟。
-const EXAM_SOURCES = ['zhengti', 'qumoni', 'xuexiao'];
+const EXAM_SOURCES = ['zhenti', 'qumoni', 'xuexiao'];
 
-// origin 维度（语义统一，真题为 'zhenti'），供来源条件筛选与试卷类别定位使用。
+// origin 维度（与 source 取值一致），供来源条件筛选与试卷类别定位使用。
 const ORIGINS = [
-    { key: 'zhenti', name: '真题', source: 'zhengti' },
+    { key: 'zhenti', name: '真题', source: 'zhenti' },
     { key: 'qumoni', name: '区模拟', source: 'qumoni' },
-    { key: 'xuexiao', name: '校模拟·期中期末', source: 'xuexiao' },
+    { key: 'xuexiao', name: '校级', source: 'xuexiao' },
 ];
 
 // 地区（来自 question_bank 真实数据统计）。
 const REGIONS = ['北京', '海淀', '西城', '东城', '朝阳', '丰台', '昌平', '通州', '房山'];
 
-// source 别名兼容：origin 拼写 'zhenti' -> source 实际值 'zhengti'。
-const SOURCE_ALIASES = { zhenti: 'zhengti' };
+// source 别名兼容：历史版本曾误写 'zhengti'（带 g），统一归一到真实值 'zhenti'。
+const SOURCE_ALIASES = { zhengti: 'zhenti' };
 
 function safely(executor) {
     return Promise.resolve()
@@ -197,7 +197,7 @@ function listPapers(config) {
 function drawQuestions(config) {
     const cfg = config || {};
     const subject = cfg.subject;
-    // 来源做别名归一：'zhenti'(origin 拼写) -> 'zhengti'(source 实际值)
+    // 来源做别名归一：历史误写 'zhengti' -> 真实值 'zhenti'（其余原样）
     const rawSources = Array.isArray(cfg.sources) && cfg.sources.length > 0 ? cfg.sources : SOURCES.map((s) => s.key);
     const sources = rawSources.map((s) => SOURCE_ALIASES[s] || s);
     const count = Math.max(1, Math.min(40, Number(cfg.count) || 10));
